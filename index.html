@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista Compras Unilever H&B</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f4; --bg3: #fafaf9;
+    --text: #1c1917; --text2: #78716c; --text3: #a8a29e;
+    --border: rgba(0,0,0,0.09); --border2: rgba(0,0,0,0.16);
+    --success-bg: #f0fdf4; --success-border: rgba(34,197,94,0.25); --success-text: #15803d;
+    --info-bg: #eff6ff; --info-text: #1d4ed8;
+    --warn-bg: #fffbeb; --warn-border: rgba(234,179,8,0.3);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1917; --bg2: #292524; --bg3: #1c1917;
+      --text: #fafaf9; --text2: #a8a29e; --text3: #57534e;
+      --border: rgba(255,255,255,0.09); --border2: rgba(255,255,255,0.16);
+      --success-bg: #052e16; --success-border: rgba(34,197,94,0.2); --success-text: #4ade80;
+      --info-bg: #1e3a5f; --info-text: #93c5fd;
+      --warn-bg: #1c1400; --warn-border: rgba(234,179,8,0.25);
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; padding-bottom: 3rem; }
+
+  .top-bar { background: var(--bg); border-bottom: 0.5px solid var(--border); padding: 0.75rem 1rem; position: sticky; top: 0; z-index: 20; }
+  .top-inner { max-width: 640px; margin: 0 auto; }
+  .app-title { font-size: 14px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #d4d4d4; transition: background 0.3s; flex-shrink: 0; }
+  .dot.live { background: #22c55e; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+  .stats-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .stat-pill { font-size: 12px; color: var(--text2); background: var(--bg2); padding: 3px 10px; border-radius: 999px; border: 0.5px solid var(--border); }
+  .stat-pill b { color: var(--text); font-weight: 600; }
+  .progress-bar { height: 3px; background: var(--bg2); border-radius: 999px; margin-top: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #22c55e; border-radius: 999px; transition: width 0.4s ease; }
+
+  .container { max-width: 640px; margin: 0 auto; padding: 1rem 1rem 0; }
+
+  .name-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: 12px; padding: 1rem; margin-bottom: 0.75rem; }
+  .name-card label { font-size: 12px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 10px; }
+  .people-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .person-btn { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px; border-radius: 10px; border: 0.5px solid var(--border); background: var(--bg2); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.12s; }
+  .person-btn:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .person-btn:active { transform: scale(0.96); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .name-badge { display: flex; align-items: center; gap: 10px; background: var(--info-bg); color: var(--info-text); padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+  .name-badge .avatar { width: 28px; height: 28px; font-size: 11px; }
+  .change-btn { margin-left: auto; font-size: 12px; background: none; border: 0.5px solid var(--info-text); color: var(--info-text); padding: 3px 10px; border-radius: 6px; cursor: pointer; opacity: 0.7; }
+  .change-btn:hover { opacity: 1; }
+
+  .section-title { font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
+
+  .filters-wrap { background: var(--bg); border: 0.5px solid var(--border); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+  .filter-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .filter-btn { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 0.5px solid var(--border); background: var(--bg2); color: var(--text2); cursor: pointer; white-space: nowrap; transition: all 0.1s; }
+  .filter-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .filter-btn.person-filter { border-radius: 8px; display: inline-flex; align-items: center; gap: 5px; }
+  .filter-btn.person-filter .mini-avatar { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 700; }
+
+  .category-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); padding: 0.75rem 0 0.3rem; }
+
+  .product-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 5px; display: flex; align-items: center; gap: 11px; cursor: pointer; transition: background 0.1s; -webkit-tap-highlight-color: transparent; user-select: none; }
+  .product-card:hover { background: var(--bg2); }
+  .product-card:active { transform: scale(0.99); }
+  .product-card.done { background: var(--success-bg); border-color: var(--success-border); }
+  .check-circle { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+  .product-card.done .check-circle { background: #22c55e; border-color: #22c55e; }
+  .checkmark { display: none; width: 12px; height: 12px; stroke: white; stroke-width: 2.5; fill: none; }
+  .product-card.done .checkmark { display: block; }
+  .product-info { flex: 1; min-width: 0; }
+  .product-name { font-size: 13px; line-height: 1.4; color: var(--text); }
+  .product-card.done .product-name { text-decoration: line-through; color: var(--text3); }
+  .product-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .bought-label { font-size: 11px; color: var(--success-text); font-weight: 600; margin-top: 3px; display: flex; align-items: center; gap: 4px; }
+  .mini-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 7px; font-weight: 700; flex-shrink: 0; }
+  .qty { font-size: 11px; color: var(--text2); background: var(--bg2); padding: 3px 8px; border-radius: 6px; border: 0.5px solid var(--border); flex-shrink: 0; font-weight: 500; }
+
+  .scoreboard { background: var(--bg); border: 0.5px solid var(--border); border-radius: 12px; padding: 0.875rem 1rem; margin-bottom: 0.75rem; }
+  .score-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 0.5px solid var(--border); }
+  .score-row:last-child { border-bottom: none; }
+  .score-bar-wrap { flex: 1; height: 5px; background: var(--bg2); border-radius: 999px; overflow: hidden; }
+  .score-bar { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+  .score-count { font-size: 12px; color: var(--text2); min-width: 28px; text-align: right; font-weight: 500; }
+
+  .empty { text-align: center; color: var(--text2); font-size: 14px; padding: 2rem 0; }
+  .loading-state { text-align: center; color: var(--text2); font-size: 14px; padding: 3rem 0; }
+
+  .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: var(--bg); font-size: 13px; padding: 9px 18px; border-radius: 999px; opacity: 0; transition: all 0.25s; pointer-events: none; white-space: nowrap; z-index: 99; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="top-inner">
+    <div class="app-title">
+      <span class="dot" id="dot"></span>
+      Lista compras Unilever H&amp;B
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill">Total: <b id="total-c">31</b></div>
+      <div class="stat-pill">✓ <b id="done-c">0</b> comprados</div>
+      <div class="stat-pill"><b id="pend-c">31</b> pendientes</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="name-card">
+    <label>¿Quién eres tú?</label>
+    <div id="name-input-area">
+      <div class="people-grid">
+        <button class="person-btn" onclick="setName('Carlos')"><div class="avatar" style="background:#dbeafe;color:#1d4ed8">CA</div>Carlos</button>
+        <button class="person-btn" onclick="setName('Andrea')"><div class="avatar" style="background:#fce7f3;color:#be185d">AN</div>Andrea</button>
+        <button class="person-btn" onclick="setName('Elizabeth')"><div class="avatar" style="background:#dcfce7;color:#15803d">EL</div>Elizabeth</button>
+        <button class="person-btn" onclick="setName('David')"><div class="avatar" style="background:#fef3c7;color:#92400e">DA</div>David</button>
+        <button class="person-btn" onclick="setName('Jonathan')"><div class="avatar" style="background:#ede9fe;color:#6d28d9">JO</div>Jonathan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scoreboard" id="scoreboard" style="display:none">
+    <div class="section-title" style="margin-bottom:8px">Quién ha comprado más</div>
+    <div id="score-list"></div>
+  </div>
+
+  <div class="filters-wrap">
+    <div class="section-title">Filtrar por categoría</div>
+    <div class="filter-row" id="cat-filters">
+      <button class="filter-btn active" onclick="setCatFilter('all',this)">Todos</button>
+      <button class="filter-btn" onclick="setCatFilter('HAIR CARE',this)">Hair Care</button>
+      <button class="filter-btn" onclick="setCatFilter('DEODORANTS & FRAGRANCES',this)">Desodorantes</button>
+      <button class="filter-btn" onclick="setCatFilter('SKIN CLEANSING',this)">Skin Cleansing</button>
+      <button class="filter-btn" onclick="setCatFilter('SKIN CARE',this)">Skin Care</button>
+      <button class="filter-btn" onclick="setCatFilter('pending',this)">Solo pendientes</button>
+    </div>
+    <div class="section-title" style="margin-top:10px">Filtrar por persona</div>
+    <div class="filter-row" id="person-filters">
+      <button class="filter-btn person-filter active" onclick="setPersonFilter('all',this)">Todos</button>
+      <button class="filter-btn person-filter" onclick="setPersonFilter('Carlos',this)"><span class="mini-avatar" style="background:#dbeafe;color:#1d4ed8">CA</span>Carlos</button>
+      <button class="filter-btn person-filter" onclick="setPersonFilter('Andrea',this)"><span class="mini-avatar" style="background:#fce7f3;color:#be185d">AN</span>Andrea</button>
+      <button class="filter-btn person-filter" onclick="setPersonFilter('Elizabeth',this)"><span class="mini-avatar" style="background:#dcfce7;color:#15803d">EL</span>Elizabeth</button>
+      <button class="filter-btn person-filter" onclick="setPersonFilter('David',this)"><span class="mini-avatar" style="background:#fef3c7;color:#92400e">DA</span>David</button>
+      <button class="filter-btn person-filter" onclick="setPersonFilter('Jonathan',this)"><span class="mini-avatar" style="background:#ede9fe;color:#6d28d9">JO</span>Jonathan</button>
+    </div>
+  </div>
+
+  <div id="list-container"><div class="loading-state">Cargando productos...</div></div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPA_URL = 'https://vjqjtgzdgivbdfphztxj.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqcWp0Z3pkZ2l2YmRmcGh6dHhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1MjEzNTksImV4cCI6MjA5NzA5NzM1OX0.NIs2l_3QhWkFTe7o_bWp9avXEqC7eG0zDrmX-_x544E';
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+const PEOPLE = {
+  'Carlos':   { initials:'CA', bg:'#dbeafe', color:'#1d4ed8', bar:'#3b82f6' },
+  'Andrea':   { initials:'AN', bg:'#fce7f3', color:'#be185d', bar:'#ec4899' },
+  'Elizabeth':{ initials:'EL', bg:'#dcfce7', color:'#15803d', bar:'#22c55e' },
+  'David':    { initials:'DA', bg:'#fef3c7', color:'#92400e', bar:'#f59e0b' },
+  'Jonathan': { initials:'JO', bg:'#ede9fe', color:'#6d28d9', bar:'#8b5cf6' },
+};
+
+let products = [];
+let userName = localStorage.getItem('uni_compras_name') || '';
+let catFilter = 'all';
+let personFilter = 'all';
+
+if (userName && PEOPLE[userName]) showBadge();
+
+function setName(name) {
+  userName = name;
+  localStorage.setItem('uni_compras_name', name);
+  showBadge();
+  showToast('Hola ' + name + ' 👋');
+}
+
+function showBadge() {
+  const p = PEOPLE[userName];
+  document.getElementById('name-input-area').innerHTML = `
+    <div class="name-badge">
+      <div class="avatar" style="background:${p.bg};color:${p.color}">${p.initials}</div>
+      Hola, ${userName}
+      <button class="change-btn" onclick="changeName()">Cambiar</button>
+    </div>`;
+}
+
+function changeName() {
+  userName = '';
+  localStorage.removeItem('uni_compras_name');
+  document.getElementById('name-input-area').innerHTML = `
+    <div class="people-grid">
+      <button class="person-btn" onclick="setName('Carlos')"><div class="avatar" style="background:#dbeafe;color:#1d4ed8">CA</div>Carlos</button>
+      <button class="person-btn" onclick="setName('Andrea')"><div class="avatar" style="background:#fce7f3;color:#be185d">AN</div>Andrea</button>
+      <button class="person-btn" onclick="setName('Elizabeth')"><div class="avatar" style="background:#dcfce7;color:#15803d">EL</div>Elizabeth</button>
+      <button class="person-btn" onclick="setName('David')"><div class="avatar" style="background:#fef3c7;color:#92400e">DA</div>David</button>
+      <button class="person-btn" onclick="setName('Jonathan')"><div class="avatar" style="background:#ede9fe;color:#6d28d9">JO</div>Jonathan</button>
+    </div>`;
+}
+
+function setCatFilter(f, el) {
+  catFilter = f;
+  document.querySelectorAll('#cat-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function setPersonFilter(f, el) {
+  personFilter = f;
+  document.querySelectorAll('#person-filters .filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+async function toggle(id) {
+  if (!userName) { showToast('Primero selecciona tu nombre'); return; }
+  const item = products.find(x => x.id === id);
+  if (!item) return;
+  if (item.comprado && item.comprado_por !== userName) {
+    showToast(item.comprado_por + ' ya marcó este producto');
+    return;
+  }
+  if (item.comprado) {
+    await sb.from('lista_compras_uni').update({ comprado: false, comprado_por: null, comprado_at: null }).eq('id', id);
+  } else {
+    await sb.from('lista_compras_uni').update({ comprado: true, comprado_por: userName, comprado_at: new Date().toISOString() }).eq('id', id);
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function renderScoreboard() {
+  const counts = {};
+  products.filter(p => p.comprado && p.comprado_por).forEach(p => {
+    counts[p.comprado_por] = (counts[p.comprado_por] || 0) + 1;
+  });
+  const total = Object.values(counts).reduce((a,b) => a+b, 0);
+  if (total === 0) { document.getElementById('scoreboard').style.display = 'none'; return; }
+  document.getElementById('scoreboard').style.display = 'block';
+  const sorted = Object.entries(counts).sort((a,b) => b[1]-a[1]);
+  const max = sorted[0][1];
+  document.getElementById('score-list').innerHTML = sorted.map(([name, count]) => {
+    const p = PEOPLE[name] || { initials: name.slice(0,2).toUpperCase(), bg:'#e5e7eb', color:'#374151', bar:'#6b7280' };
+    const pct = Math.round((count/max)*100);
+    return `<div class="score-row">
+      <div class="avatar" style="background:${p.bg};color:${p.color};width:26px;height:26px;font-size:10px;font-weight:700">${p.initials}</div>
+      <span style="font-size:13px;font-weight:500;min-width:70px">${name}</span>
+      <div class="score-bar-wrap"><div class="score-bar" style="width:${pct}%;background:${p.bar}"></div></div>
+      <span class="score-count">${count}</span>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  let visible = [...products];
+
+  if (catFilter === 'pending') {
+    visible = visible.filter(p => !p.comprado);
+  } else if (catFilter !== 'all') {
+    visible = visible.filter(p => p.categoria === catFilter);
+  }
+
+  if (personFilter !== 'all') {
+    visible = visible.filter(p => p.comprado && p.comprado_por === personFilter);
+  }
+
+  const done = products.filter(p => p.comprado).length;
+  const total = products.length;
+  document.getElementById('done-c').textContent = done;
+  document.getElementById('pend-c').textContent = total - done;
+  document.getElementById('total-c').textContent = total;
+  document.getElementById('progress').style.width = Math.round((done/total)*100) + '%';
+
+  renderScoreboard();
+
+  if (!visible.length) {
+    const msg = personFilter !== 'all'
+      ? personFilter + ' no ha comprado ningún producto aún'
+      : 'No hay productos en esta vista';
+    document.getElementById('list-container').innerHTML = `<div class="empty">${msg}</div>`;
+    return;
+  }
+
+  const cats = [...new Set(visible.map(p => p.categoria))];
+  let html = '';
+  cats.forEach(cat => {
+    const items = visible.filter(p => p.categoria === cat);
+    html += `<div class="category-label">${cat} <span style="color:var(--text3);font-weight:400">(${items.length})</span></div>`;
+    items.forEach(item => {
+      const doneClass = item.comprado ? 'done' : '';
+      const buyer = item.comprado_por ? PEOPLE[item.comprado_por] : null;
+      const dotHtml = buyer ? `<span class="mini-dot" style="background:${buyer.bg};color:${buyer.color}">${buyer.initials}</span>` : '';
+      const boughtLine = item.comprado ? `<div class="bought-label">${dotHtml}${item.comprado_por}</div>` : '';
+      const eanLine = item.ean13 ? `<div class="product-sub">EAN: ${item.ean13}</div>` : '';
+      html += `
+      <div class="product-card ${doneClass}" onclick="toggle(${item.id})">
+        <div class="check-circle">
+          <svg class="checkmark" viewBox="0 0 12 12"><polyline points="1.5,6 4.5,9 10.5,3"/></svg>
+        </div>
+        <div class="product-info">
+          <div class="product-name">${item.descripcion}</div>
+          ${eanLine}
+          ${boughtLine}
+        </div>
+        <div class="qty">×${item.cantidad_sugerida}</div>
+      </div>`;
+    });
+  });
+
+  document.getElementById('list-container').innerHTML = html;
+}
+
+async function load() {
+  const { data, error } = await sb.from('lista_compras_uni').select('*').order('categoria').order('id');
+  if (error) { document.getElementById('list-container').innerHTML = '<div class="empty">Error al cargar. Recarga la página.</div>'; return; }
+  products = data;
+  render();
+}
+
+function setupRealtime() {
+  sb.channel('compras_rt')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lista_compras_uni' }, payload => {
+      const idx = products.findIndex(p => p.id === payload.new.id);
+      if (idx !== -1) {
+        const prev = products[idx];
+        products[idx] = payload.new;
+        if (payload.new.comprado && payload.new.comprado_por !== userName && prev.comprado !== payload.new.comprado) {
+          showToast(payload.new.comprado_por + ' compró un producto');
+        }
+        render();
+      }
+    })
+    .subscribe(status => {
+      const dot = document.getElementById('dot');
+      if (status === 'SUBSCRIBED') dot.classList.add('live');
+      else dot.classList.remove('live');
+    });
+}
+
+load().then(setupRealtime);
+</script>
+</body>
+</html>
